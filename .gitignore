@@ -13,3 +13,10 @@ DerivedData/
 .agents/
 Apps Xcode
 Docs
+
+# Privacy & Local Tooling
+AGENTS.md
+GEMINI.md
+gemini.md
+Secrets.xcconfig
+*.ipa
