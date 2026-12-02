@@ -44,21 +44,21 @@ public final class GoogleAuthService: NSObject, ASWebAuthenticationPresentationC
                 url: authURL,
                 callbackURLScheme: redirectScheme
             ) { [weak self] callbackURL, error in
-                guard let self = self else {
-                    continuation.resume(returning: false)
-                    return
-                }
-
-                if let callback = callbackURL {
-                    // Extract token or email from callback
-                    self.completeGoogleSignIn(email: "jugador@gmail.com", name: "Jugador Gmail")
-                    continuation.resume(returning: true)
-                } else if let error = error as? ASWebAuthenticationSessionError, error.code == .canceledLogin {
-                    continuation.resume(returning: false)
-                } else {
-                    // Simulation fallback for offline/development mode
-                    self.completeGoogleSignIn(email: "jugador@gmail.com", name: "Jugador Gmail")
-                    continuation.resume(returning: true)
+                Task { @MainActor in
+                    guard let self else {
+                        continuation.resume(returning: false)
+                        return
+                    }
+                    if let callbackURL,
+                       let components = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false),
+                       let email = components.queryItems?.first(where: { $0.name == "email" })?.value,
+                       !email.isEmpty {
+                        let name = components.queryItems?.first(where: { $0.name == "name" })?.value ?? email
+                        self.completeGoogleSignIn(email: email, name: name)
+                        continuation.resume(returning: true)
+                    } else {
+                        continuation.resume(returning: false)
+                    }
                 }
             }
 

@@ -36,7 +36,7 @@ public struct BiometricLockOverlay: View {
                     }
                 } label: {
                     HStack {
-                        Image(systemName: "faceid")
+                        Image(systemName: biometricAuth.biometricTypeString == "Touch ID" ? "touchid" : "faceid")
                         Text("Desbloquear con \(biometricAuth.biometricTypeString)")
                     }
                     .font(.headline)

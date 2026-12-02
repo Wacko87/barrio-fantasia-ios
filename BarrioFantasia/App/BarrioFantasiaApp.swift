@@ -7,7 +7,6 @@ struct BarrioFantasiaApp: App {
     let container: ModelContainer
     @State private var biometricAuth = BiometricAuthService.shared
     @AppStorage("has_completed_onboarding") private var hasCompletedOnboarding: Bool = false
-    @State private var showingOnboarding: Bool = false
 
     private var effectiveLocale: Locale {
         let preferred = Locale.preferredLanguages.first ?? "en"
@@ -48,8 +47,11 @@ struct BarrioFantasiaApp: App {
                     }
 
                 if !hasCompletedOnboarding {
-                    OnboardingFlowView(isPresented: $showingOnboarding)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    OnboardingFlowView(isPresented: Binding(
+                        get: { !hasCompletedOnboarding },
+                        set: { if !$0 { hasCompletedOnboarding = true } }
+                    ))
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
 
                 if biometricAuth.isBiometricEnabled && !biometricAuth.isUnlocked {

@@ -37,17 +37,18 @@ public final class APIService: Sendable {
         self.session = URLSession(configuration: config)
     }
 
-    public var serverURL: URL {
-        let saved = UserDefaults.standard.string(forKey: "barrio_server_url") ?? "https://api.tu-servidor.com"
-        return URL(string: saved) ?? URL(string: "https://api.tu-servidor.com")!
+    public var serverURL: URL? {
+        let saved = (UserDefaults.standard.string(forKey: "barrio_server_url") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !saved.isEmpty else { return nil }
+        return URL(string: saved)
     }
 
     public func setServerURL(_ urlString: String) {
-        UserDefaults.standard.set(urlString, forKey: "barrio_server_url")
+        UserDefaults.standard.set(urlString.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "barrio_server_url")
     }
 
     public func checkHealth() async -> Bool {
-        guard let url = URL(string: "/api/health", relativeTo: serverURL) else { return false }
+        guard let base = serverURL, let url = URL(string: "/api/health", relativeTo: base) else { return false }
         do {
             let (_, response) = try await session.data(from: url)
             guard let http = response as? HTTPURLResponse else { return false }
@@ -58,7 +59,7 @@ public final class APIService: Sendable {
     }
 
     public func login(email: String, pass: String) async throws -> UserProfile {
-        guard let url = URL(string: "/api/login", relativeTo: serverURL) else { throw APIError.invalidURL }
+        guard let base = serverURL, let url = URL(string: "/api/login", relativeTo: base) else { throw APIError.invalidURL }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -85,7 +86,7 @@ public final class APIService: Sendable {
     }
 
     public func fetchCurrentMe() async throws -> UserProfile {
-        guard let url = URL(string: "/api/me", relativeTo: serverURL) else { throw APIError.invalidURL }
+        guard let base = serverURL, let url = URL(string: "/api/me", relativeTo: base) else { throw APIError.invalidURL }
         let (data, response) = try await session.data(from: url)
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse(0) }
         guard http.statusCode == 200 else { throw APIError.unauthorized }
@@ -97,7 +98,7 @@ public final class APIService: Sendable {
     }
 
     public func toggleMatchSignup(matchId: String) async throws -> Bool {
-        guard let url = URL(string: "/api/matches/\(matchId)/toggle-sign", relativeTo: serverURL) else { throw APIError.invalidURL }
+        guard let base = serverURL, let url = URL(string: "/api/matches/\(matchId)/toggle-sign", relativeTo: base) else { throw APIError.invalidURL }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         let (_, response) = try await session.data(for: req)
@@ -106,7 +107,7 @@ public final class APIService: Sendable {
     }
 
     public func submitVote(voteId: String, data: [String: Any]) async throws -> Bool {
-        guard let url = URL(string: "/api/docs/votes/\(voteId)", relativeTo: serverURL) else { throw APIError.invalidURL }
+        guard let base = serverURL, let url = URL(string: "/api/docs/votes/\(voteId)", relativeTo: base) else { throw APIError.invalidURL }
         var req = URLRequest(url: url)
         req.httpMethod = "PUT"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")

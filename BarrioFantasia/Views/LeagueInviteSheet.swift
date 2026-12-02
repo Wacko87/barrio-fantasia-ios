@@ -4,6 +4,7 @@ public struct LeagueInviteSheet: View {
     @Environment(\.dismiss) private var dismiss
     private let code = InviteCodeService.shared.currentLeagueCode
     @State private var copied: Bool = false
+    @State private var qrImage: UIImage?
 
     public init() {}
 
@@ -24,7 +25,7 @@ public struct LeagueInviteSheet: View {
                 .padding(.top, 10)
 
                 // QR Code Card
-                if let qrImage = InviteCodeService.shared.generateQRCodeImage(from: "barriofantasia://join?code=\(code)") {
+                if let qrImage {
                     Image(uiImage: qrImage)
                         .interpolation(.none)
                         .resizable()
@@ -52,7 +53,9 @@ public struct LeagueInviteSheet: View {
                             UIPasteboard.general.string = code
                             withAnimation { copied = true }
                             HapticManager.shared.notification(.success)
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                            Task {
+                                try? await Task.sleep(for: .seconds(2))
+                                guard !Task.isCancelled else { return }
                                 withAnimation { copied = false }
                             }
                         } label: {
@@ -98,6 +101,9 @@ public struct LeagueInviteSheet: View {
                         dismiss()
                     }
                 }
+            }
+            .task {
+                qrImage = InviteCodeService.shared.generateQRCodeImage(from: "barriofantasia://join?code=\(code)")
             }
         }
     }

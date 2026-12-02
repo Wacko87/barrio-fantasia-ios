@@ -10,11 +10,14 @@ public struct SettingsView: View {
 
     @State private var appleAuth = AppleAuthService.shared
     @State private var googleAuth = GoogleAuthService.shared
-    @State private var serverUrlString: String = APIService.shared.serverURL.absoluteString
+    @State private var serverUrlString: String = APIService.shared.serverURL?.absoluteString ?? ""
     @State private var isCheckingHealth: Bool = false
     @State private var healthStatusMessage: String?
     @State private var isHealthy: Bool?
     @State private var biometricAuth = BiometricAuthService.shared
+    @State private var isBiometricEnabled: Bool = BiometricAuthService.shared.isBiometricEnabled
+    @State private var backupDocument: LeagueBackupDocument?
+    @State private var showingDeleteAccountConfirmation: Bool = false
     @State private var showingInviteSheet: Bool = false
     @State private var showAdvancedServerSettings: Bool = false
 
@@ -91,6 +94,12 @@ public struct SettingsView: View {
                             }
                         }
                     }
+
+                    Button(role: .destructive) {
+                        showingDeleteAccountConfirmation = true
+                    } label: {
+                        Label("Eliminar Cuenta y Datos Locales", systemImage: "trash")
+                    }
                 }
 
                 // Section 2: League Sharing & Onboarding
@@ -119,19 +128,21 @@ public struct SettingsView: View {
 
                 // Section 3: Security & Biometrics
                 Section("Seguridad & Acceso") {
-                    Toggle("Bloquear con \(biometricAuth.biometricTypeString)", isOn: Binding(
-                        get: { biometricAuth.isBiometricEnabled },
-                        set: { biometricAuth.isBiometricEnabled = $0 }
-                    ))
+                    Toggle("Bloquear con \(biometricAuth.biometricTypeString)", isOn: $isBiometricEnabled)
+                        .onChange(of: isBiometricEnabled) { _, newValue in
+                            biometricAuth.isBiometricEnabled = newValue
+                        }
                 }
 
                 // Section 4: Backup
                 Section("Copia de Seguridad de la Liga") {
-                    let json = VaultBackupService.shared.exportBackupJSON(players: players, matches: matches, managers: managers)
-                    let doc = LeagueBackupDocument(jsonString: json)
-
-                    ShareLink(item: doc, preview: SharePreview("Copia de Seguridad Barrio Fantasía", image: Image(systemName: "arrow.down.doc.fill"))) {
-                        Label("Exportar Bóveda de Liga (JSON)", systemImage: "square.and.arrow.up")
+                    if let doc = backupDocument {
+                        ShareLink(item: doc, preview: SharePreview("Copia de Seguridad Barrio Fantasía", image: Image(systemName: "arrow.down.doc.fill"))) {
+                            Label("Exportar Bóveda de Liga (JSON)", systemImage: "square.and.arrow.up")
+                        }
+                    } else {
+                        Label("Preparando copia de seguridad...", systemImage: "square.and.arrow.up")
+                            .foregroundStyle(.secondary)
                     }
 
                     Text("Exporta todos los jugadores, actas de partidos y clasificación Fantasy en un archivo JSON portátil.")
@@ -207,6 +218,9 @@ public struct SettingsView: View {
                         Text("Autónomo Offline-First")
                             .foregroundStyle(.secondary)
                     }
+                    Link(destination: URL(string: "https://github.com/Wacko87/barrio-fantasia-ios/blob/main/PRIVACY_POLICY.md")!) {
+                        Label("Política de Privacidad", systemImage: "hand.raised.fill")
+                    }
                 }
             }
             .navigationTitle("Ajustes")
@@ -222,6 +236,27 @@ public struct SettingsView: View {
             }
             .sheet(isPresented: $showingInviteSheet) {
                 LeagueInviteSheet()
+            }
+            .confirmationDialog(
+                "¿Eliminar cuenta y datos locales?",
+                isPresented: $showingDeleteAccountConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Eliminar todo", role: .destructive) {
+                    googleAuth.signOut()
+                    appleAuth.signOut()
+                    biometricAuth.isBiometricEnabled = false
+                    UserDefaults.standard.removeObject(forKey: "barrio_server_url")
+                    UserDefaults.standard.set(false, forKey: "has_completed_onboarding")
+                    dismiss()
+                }
+                Button("Cancelar", role: .cancel) {}
+            } message: {
+                Text("Se cerrará tu sesión y se eliminarán las credenciales y preferencias locales de tu dispositivo.")
+            }
+            .task(id: players.count + matches.count + managers.count) {
+                let json = VaultBackupService.shared.exportBackupJSON(players: players, matches: matches, managers: managers)
+                backupDocument = LeagueBackupDocument(jsonString: json)
             }
         }
     }

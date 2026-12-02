@@ -179,7 +179,10 @@ public struct SoccerPitchView: View {
                     .shadow(color: Color.black.opacity(0.8), radius: 2, x: 0, y: 1)
                     .lineLimit(1)
             }
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("\(player.displayName), dorsal \(player.number)")
     }
 }
